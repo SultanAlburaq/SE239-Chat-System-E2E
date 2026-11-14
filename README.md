@@ -42,8 +42,3 @@ python client.py --username Talal
 python client.py --username Ahmed
 ```
 
-Run the integration check:
-
-```bash
-python tests/demo_check.py
-```
