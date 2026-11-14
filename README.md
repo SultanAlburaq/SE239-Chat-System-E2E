@@ -1,5 +1,3 @@
-# SE239-Chat-System-E2E
-
 # Chat System with E2E
 
 A Python client-server chat application with end-to-end encryption.
@@ -26,3 +24,26 @@ Python, TCP sockets, threading, and an established cryptography library. Specifi
 
 The first version will focus on one-to-one text messaging and several simultaneous clients. File sharing, voice/video calls, and encrypted group chat are outside the initial scope.
 
+## Running the Phase II Prototype
+
+The current Phase II prototype demonstrates TCP client-server communication and multiple simultaneous clients. End-to-end encryption is planned for a later milestone and is not implemented in this prototype.
+
+Start the server:
+
+```bash
+python server.py
+```
+
+In three separate terminals, start clients:
+
+```bash
+python client.py --username Sultan
+python client.py --username Talal
+python client.py --username Ahmed
+```
+
+Run the integration check:
+
+```bash
+python tests/demo_check.py
+```
