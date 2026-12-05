@@ -1,35 +1,39 @@
-# SE239 – Chat System with E2E
-## Phase II – Testing Record
+# Final Application Testing
 
-**Chosen topic:** Simple Chat System  
-**Team members:** Sultan Alburaq (202501305); Talal Alaqeili (202503017)
+**Project:** SE239 Chat System with E2E  
+**Team:** Sultan Alburaq (202501305), Talal Alaqeili (202503017)  
+**Test date:** 5 December 2026
 
-This document records the Phase II checks performed on the Python TCP chat prototype. The current milestone focuses on client-server connectivity, username joining, and multiple simultaneous clients. End-to-end encryption is a planned extension and is not part of these Phase II test results.
+## Test environment
+
+- CachyOS Linux, Python 3, PyCharm and Tkinter.
+- TCP server: `127.0.0.1:5000`.
+- Three graphical clients: Sultan, Talal and Ahemd (username entered during testing).
 
 ## Test results
 
-| # | Test | Observed result | Status |
-|---|---|---|---|
-| 1 | Start the server | The server started and listened on `127.0.0.1:5000`. | Passed |
-| 2 | Connect a client with a username | The client joined successfully and displayed its username. | Passed |
-| 3 | Connect three clients simultaneously | Sultan, Talal, and Ahmed appeared in the online-user list; the server showed three client connections. | Passed |
-| 4 | Check online users | The `/users` command displayed Ahmed, Sultan, and Talal. | Passed |
-| 5 | Exchange a chat message | Sultan sent `Hello Everyone!`; the message appeared in the other connected clients. | Passed |
-| 6 | Disconnect a client | After Sultan entered `/quit`, Ahmed displayed the notification `[＊] Sultan left`; the server remained running. | Passed |
+| ID | Test | Expected result | Actual result | Status |
+|---|---|---|---|---|
+| T01 | Start server | Server listens on port 5000 | Server started and displayed listening address | Pass |
+| T02 | Join with usernames | Clients join successfully | All three usernames appeared in the server log | Pass |
+| T03 | Connect three clients simultaneously | All clients remain connected | Three GUI clients were connected at the same time | Pass |
+| T04 | Use graphical client | Login, user selection and messaging work | GUI supported the tested connection and messaging flows | Pass |
+| T05 | View online users | Connected peers appear in the list | Each client displayed the other connected users | Pass |
+| T06 | Verify peer fingerprints | Matching fingerprints mark peers as verified | Peers appeared as verified in the GUI | Pass |
+| T07 | Send private messages after verification | Intended recipients receive readable messages | Talal and Sultan sent messages to Ahemd; Sultan also received a message from Talal | Pass |
+| T08 | Check private message isolation | Unrelated clients do not display private messages | Messages appeared in the intended recipients' chat windows | Pass |
+| T09 | Receive a message from an unverified sender | Client rejects the message | Ahemd's client displayed a rejection error; messaging succeeded after verification | Pass |
+| T10 | Send an empty message | Client rejects empty input | GUI displayed an error requiring 1–8000 UTF-8 bytes | Pass |
+| T11 | Disconnect normally | Disconnected user is removed from the online list | Talal was removed from the remaining clients' lists | Pass (team reported) |
+| T12 | Terminate a client unexpectedly | Remaining clients stay connected and remove the departed user | Team reported successful removal after forced termination | Pass (team reported) |
 
+## Evidence collected
 
-## Evidence
+- Server console showing the listening address and three joined users.
+- Three GUI windows showing connected users, verified fingerprints and private message exchanges.
+- Error dialog rejecting an empty message.
+- Two remaining GUI windows showing the updated online-user lists after Talal disconnected.
 
-Screenshots documenting the system's functionality are included in the `evidence/` folder:
+## Results and limitations
 
-1. `01-server-running-three-connections.jpg` – Server running and accepting three TCP connections.
-2. `02-three-clients-online-and-message-sent.jpg` – Sultan joined, the other clients joined, a message was sent, and the online list displayed all three users.
-3. `03-talal-client-message-received.jpg` – Talal's client received Sultan's message.
-4. `04-ahmed-client-message-received.jpg` – Ahmed's client received Sultan's message.
-5. `05-client-disconnection-notification.jpg` – Ahmed's client displayed a notification that Sultan had left.
-6. `06-sultan-client-quit.jpg` – Sultan's client session ended after entering the `/quit` command.
-
-## Conclusion
-
-The captured run demonstrates the Phase II milestones: a client can connect and exchange a message with the server, and at least three clients can connect to the same server simultaneously using usernames. The clients also received a broadcast message, and the server continued running after a client disconnected.
-
+All listed functional tests passed during the reported test session. The screenshots show successful private messaging and verification behavior, but do not independently demonstrate ciphertext on the network. The implementation uses client-side X25519 key exchange, HKDF and ChaCha20-Poly1305 encryption; peers must verify fingerprints before exchanging messages. The disconnection screenshot confirms user removal but does not distinguish normal disconnection from forced termination. Testing was performed locally on one computer, not across separate physical machines.
