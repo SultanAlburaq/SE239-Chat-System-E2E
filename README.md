@@ -1,44 +1,5 @@
-# Chat System with E2E
+# SE239 Chat System with E2E
+Python TCP private chat. Install: `python3 -m pip install -r requirements.txt`. Start `python3 server.py`. In separate terminals run `python3 client.py --username Sultan` (use distinct names). Exchange the displayed fingerprints directly with your peers, not through the relay. Both peers must verify each other using `/verify NAME FINGERPRINT` before messaging with `/msg NAME TEXT`. `/users` lists online users; `/quit` disconnects. Keys are session-only; verify again after reconnecting. The relay sees usernames, public keys and routing metadata, not plaintext. Login is a unique session name, not password authentication. No encrypted group chat or forward secrecy within a session. AI assistance: OpenAI ChatGPT helped generate the implementation.
 
-A Python client-server chat application with end-to-end encryption.
-
-## Project Overview
-
-We propose a simple chat application for students and small teams who want to exchange private text messages. Our aim is to let users communicate through a central server without giving that server access to the contents of their conversations.
-
-The project will combine Python client-server networking with end-to-end encryption (E2E).
-
-## Main Features
-
-- Private text messaging between connected users.
-- Client-side encryption and decryption.
-- Local private-key handling.
-- Online-user list.
-- Basic connection, disconnection, and invalid-message handling.
-
-## Technologies
-
-Python, TCP sockets, threading, and an established cryptography library. Specific packages and encryption methods will be selected during the design phase.
-
-## Scope
-
-The first version will focus on one-to-one text messaging and several simultaneous clients. File sharing, voice/video calls, and encrypted group chat are outside the initial scope.
-
-## Running the Phase II Prototype
-
-The current Phase II prototype demonstrates TCP client-server communication and multiple simultaneous clients. End-to-end encryption is planned for a later milestone and is not implemented in this prototype.
-
-Start the server:
-
-```bash
-python server.py
-```
-
-In three separate terminals, start clients:
-
-```bash
-python client.py --username Sultan
-python client.py --username Talal
-python client.py --username Ahmed
-```
-
+## Graphical client
+Run `python3 gui.py` in three separate terminals after starting the server. Enter distinct usernames and connect. Click My fingerprint to copy your session fingerprint. Exchange fingerprints directly, select the other user, click Verify selected user and paste their fingerprint. Both peers must verify each other. Select the recipient and send a message. Refresh users requests the current list; Disconnect leaves the session. Tkinter is included with most Python installations; on Debian/Ubuntu install `python3-tk` if missing. For LAN use start the server with `--host 0.0.0.0` and enter the server's LAN IP in clients.
