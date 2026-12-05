@@ -1,73 +1,84 @@
-#!/usr/bin/env python3
-"""Command-line client for the SE239 Phase II chat prototype."""
-import argparse
-import json
-import socket
-import threading
+"""Reusable chat connection and terminal interface."""
+import argparse, json, socket, threading, re
+from encryption import Identity, fingerprint
 
-
-def send(sock, payload):
-    sock.sendall((json.dumps(payload) + "\n").encode("utf-8"))
-
-
-def receive_messages(sock, stop):
-    reader = sock.makefile("r", encoding="utf-8")
-    try:
-        for line in reader:
-            try:
-                msg = json.loads(line)
-            except json.JSONDecodeError:
-                print("[server] Received an invalid response")
-                continue
-            kind = msg.get("type")
-            if kind == "chat":
-                print(f"[{msg.get('from', '?')}] {msg.get('text', '')}")
-            elif kind == "notice":
-                print(f"[*] {msg.get('message', '')}")
-            elif kind == "users":
-                print("Online: " + ", ".join(msg.get("online", [])))
-            elif kind == "error":
-                print("[error] " + msg.get("message", "Unknown error"))
-            elif kind == "joined":
-                print("Joined as " + msg.get("username", ""))
-                print("Online: " + ", ".join(msg.get("online", [])))
-            elif kind == "welcome":
-                print("[server] " + msg.get("message", "Connected"))
-    except OSError:
-        pass
-    finally:
-        stop.set()
-
+class ChatClient:
+    def __init__(self, username, callback):
+        if not re.fullmatch(r'[A-Za-z0-9_]{1,24}',username): raise ValueError('Use 1–24 letters, digits or underscores')
+        self.username=username; self.callback=callback; self.identity=Identity(); self.online={}; self.verified={}; self.sock=None; self.guard=threading.RLock(); self.joined=False
+    def connect(self,host,port):
+        self.sock=socket.create_connection((host,port),timeout=5); self.sock.settimeout(None)
+        self.send({'type':'join','username':self.username,'key':self.identity.public})
+        threading.Thread(target=self.receive,daemon=True).start()
+    def send(self,msg):
+        with self.guard:
+            if self.sock is None: raise ValueError('Not connected')
+            self.sock.sendall((json.dumps(msg)+'\n').encode())
+    def verify(self,name,expected):
+        with self.guard:
+            key=self.online.get(name)
+            if not key or fingerprint(key)!=expected.strip().lower(): raise ValueError('Fingerprint does not match')
+            self.verified[name]=key
+    def private(self,name,text):
+        if not text.strip() or len(text.encode())>8000: raise ValueError('Message must contain 1–8000 UTF-8 bytes')
+        with self.guard:
+            if not self.joined: raise ValueError('Join first')
+            key=self.online.get(name)
+            if not key or self.verified.get(name)!=key: raise ValueError('Verify the recipient fingerprint first')
+            self.send({'type':'private','to':name,'payload':self.identity.encrypt(key,text,self.username,name)})
+    def receive(self):
+        sock=self.sock
+        try:
+            with sock.makefile('rb') as reader:
+                while True:
+                    line=reader.readline(16385)
+                    if not line: break
+                    if len(line)>16384: raise ValueError('Oversized response')
+                    msg=json.loads(line); kind=msg['type']
+                    with self.guard:
+                        if kind=='joined': self.joined=True
+                        elif kind=='users':
+                            self.online=msg['online']; self.verified={n:k for n,k in self.verified.items() if self.online.get(n)==k}
+                        elif kind=='private':
+                            sender=msg['from']; key=self.online.get(sender)
+                            try:
+                                if not key or self.verified.get(sender)!=key: raise ValueError('Unverified sender')
+                                if msg['to']!=self.username: raise ValueError('Wrong recipient')
+                                msg['text']=self.identity.decrypt(key,msg.pop('payload'),sender,self.username)
+                            except Exception:
+                                msg={'type':'error','message':f'Message from {sender} rejected: unverified key or invalid ciphertext'}
+                    self.callback(msg)
+        except (OSError,ValueError,KeyError): pass
+        finally:
+            self.close(False); self.callback({'type':'disconnected'})
+    def close(self,notify=True):
+        with self.guard:
+            if self.sock is not None:
+                if notify:
+                    try: self.send({'type':'quit'})
+                    except OSError: pass
+                try: self.sock.shutdown(socket.SHUT_RDWR)
+                except OSError: pass
+                self.sock.close(); self.sock=None
+            self.joined=False
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=5000)
-    parser.add_argument("--username", required=True)
-    args = parser.parse_args()
-    stop = threading.Event()
-    with socket.create_connection((args.host, args.port)) as sock:
-        thread = threading.Thread(target=receive_messages, args=(sock, stop), daemon=True)
-        thread.start()
-        # The welcome message is sent before join; TCP preserves this order.
-        send(sock, {"type": "join", "username": args.username})
-        print("Type a message, /users to list users, or /quit to exit.")
-        try:
-            while not stop.is_set():
-                text = input()
-                if text == "/quit":
-                    send(sock, {"type": "quit"})
-                    break
-                elif text == "/users":
-                    send(sock, {"type": "list"})
-                elif text.strip():
-                    send(sock, {"type": "chat", "text": text})
-        except (EOFError, KeyboardInterrupt):
+    p=argparse.ArgumentParser(); p.add_argument('--host',default='127.0.0.1'); p.add_argument('--port',type=int,default=5000); p.add_argument('--username',required=True); a=p.parse_args()
+    def show(m):
+        if m['type']=='private': print(f"{m['from']}: {m['text']}")
+        else: print(m)
+    c=ChatClient(a.username,show); c.connect(a.host,a.port)
+    print('Your fingerprint:',fingerprint(c.identity.public)); print('/verify NAME FINGERPRINT | /msg NAME TEXT | /users | /quit')
+    try:
+        while True:
+            line=input(); parts=line.split(maxsplit=2)
             try:
-                send(sock, {"type": "quit"})
-            except OSError:
-                pass
-
-
-if __name__ == "__main__":
-    main()
+                if line=='/quit': break
+                if line=='/users': c.send({'type':'list'})
+                elif len(parts)==3 and parts[0]=='/verify': c.verify(parts[1],parts[2]); print('Verified')
+                elif len(parts)==3 and parts[0]=='/msg': c.private(parts[1],parts[2])
+                else: print('Invalid command')
+            except (ValueError,OSError) as e: print(e)
+    except (EOFError,KeyboardInterrupt): pass
+    finally: c.close()
+if __name__=='__main__': main()
